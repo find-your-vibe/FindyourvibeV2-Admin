@@ -2,8 +2,10 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import {
   PaymentService,
   Transaction,
+  ReminderCandidate,
   ReminderRunSummary,
   ReminderRunDetail,
+  TriggerRemindersOptions,
 } from '../../core/services/payments/payment.service';
 import { ToasterComponent } from 'src/app/components/toaster/toaster.component';
 
@@ -27,10 +29,16 @@ export class TransactionsComponent implements OnInit {
   transactionTypes = ['all', 'online', 'offline'];
   statusTypes = ['all', 'pending', 'success', 'failed'];
 
-  // Manual reminder trigger state
+  // Candidate selector ("Test / Select Specific Users") state
+  showCandidateSelector = true;
+  reminderCandidates: ReminderCandidate[] = [];
+  isLoadingCandidates = false;
+  candidateSearchTerm = '';
+  selectedTransactionIds: string[] = [];
+
+  // Manual reminder trigger & results state
   isRunningReminders = false;
-  forceReminderRun = false;
-  lastRunForced = false;
+  lastRunMode: 'targeted' | 'scheduled' | 'force_all' | null = null;
   reminderSummary: ReminderRunSummary | null = null;
   reminderDetailFilter: 'all' | 'sent' | 'skipped' | 'failed' = 'all';
 
@@ -38,6 +46,7 @@ export class TransactionsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTransactions();
+    this.loadReminderCandidates();
   }
 
   loadTransactions(): void {
@@ -65,25 +74,121 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
-  runPendingReminders(forceOverride?: boolean): void {
-    if (this.isRunningReminders) return;
+  loadReminderCandidates(): void {
+    this.isLoadingCandidates = true;
+    this.paymentService.getPendingReminderCandidates(7, this.candidateSearchTerm).subscribe({
+      next: (response) => {
+        this.reminderCandidates = response.data || [];
+        // Keep only selections that still exist in candidates (optional) or preserve across search
+        this.isLoadingCandidates = false;
+      },
+      error: (err) => {
+        console.error('Error loading reminder candidates:', err);
+        this.isLoadingCandidates = false;
+        this.toaster?.showToast(
+          'error',
+          err?.error?.message || 'Failed to load pending reminder candidates.'
+        );
+      }
+    });
+  }
 
-    const useForce = forceOverride !== undefined ? forceOverride : this.forceReminderRun;
-    const confirmMessage = useForce
-      ? 'FORCE RUN: This will bypass the 30-minute wait, 24-hour cooldown, and 2-reminder cap for all pending transactions in the last 7 days (for testing). Continue?'
-      : 'Run pending payment reminders now? This will check eligible pending transactions (30 mins to 7 days old) and send WhatsApp/Email reminders.';
+  searchCandidates(): void {
+    this.loadReminderCandidates();
+  }
 
-    if (!confirm(confirmMessage)) {
+  clearCandidateSearch(): void {
+    this.candidateSearchTerm = '';
+    this.loadReminderCandidates();
+  }
+
+  isCandidateSelected(transactionId: string): boolean {
+    return this.selectedTransactionIds.includes(transactionId);
+  }
+
+  toggleCandidateSelection(transactionId: string): void {
+    if (this.isCandidateSelected(transactionId)) {
+      this.selectedTransactionIds = this.selectedTransactionIds.filter((id) => id !== transactionId);
+    } else {
+      this.selectedTransactionIds = [...this.selectedTransactionIds, transactionId];
+    }
+  }
+
+  areAllVisibleCandidatesSelected(): boolean {
+    if (this.reminderCandidates.length === 0) return false;
+    return this.reminderCandidates.every((c) => this.isCandidateSelected(c.transactionId));
+  }
+
+  toggleSelectAllVisibleCandidates(): void {
+    if (this.areAllVisibleCandidatesSelected()) {
+      const visibleSet = new Set(this.reminderCandidates.map((c) => c.transactionId));
+      this.selectedTransactionIds = this.selectedTransactionIds.filter((id) => !visibleSet.has(id));
+    } else {
+      const merged = new Set(this.selectedTransactionIds);
+      this.reminderCandidates.forEach((c) => merged.add(c.transactionId));
+      this.selectedTransactionIds = Array.from(merged);
+    }
+  }
+
+  clearSelectedCandidates(): void {
+    this.selectedTransactionIds = [];
+  }
+
+  sendToSelectedCandidates(): void {
+    if (this.selectedTransactionIds.length === 0 || this.isRunningReminders) return;
+
+    const count = this.selectedTransactionIds.length;
+    if (
+      !confirm(
+        `Send test payment reminder(s) to ${count} selected transaction(s)? This bypasses cooldowns for the selected rows.`
+      )
+    ) {
       return;
     }
 
+    this.executeReminderRun(
+      { transactionIds: [...this.selectedTransactionIds], force: true },
+      'targeted'
+    );
+  }
+
+  runSchedulerNow(): void {
+    if (this.isRunningReminders) return;
+    if (
+      !confirm(
+        'Run the pending payment reminder scheduler now? This checks eligible pending transactions (30 mins to 7 days old) respecting cooldowns and the 2-reminder cap.'
+      )
+    ) {
+      return;
+    }
+
+    this.executeReminderRun({}, 'scheduled');
+  }
+
+  forceRunAll(): void {
+    if (this.isRunningReminders) return;
+    if (
+      !confirm(
+        'FORCE RUN ALL: This will bypass the 30-minute wait, 24-hour cooldown, and 2-reminder cap for ALL pending transactions in the last 7 days. Continue?'
+      )
+    ) {
+      return;
+    }
+
+    this.executeReminderRun({ force: true }, 'force_all');
+  }
+
+  private executeReminderRun(
+    payload: TriggerRemindersOptions,
+    mode: 'targeted' | 'scheduled' | 'force_all'
+  ): void {
     this.isRunningReminders = true;
     this.reminderDetailFilter = 'all';
 
-    this.paymentService.triggerPendingPaymentReminders(useForce).subscribe({
+    this.paymentService.triggerPendingPaymentReminders(payload).subscribe({
       next: (response) => {
         this.isRunningReminders = false;
-        this.lastRunForced = useForce;
+        this.lastRunMode = mode;
         const summary = response?.data || {
           found: 0,
           sent: 0,
@@ -116,6 +221,7 @@ export class TransactionsComponent implements OnInit {
 
         if (summary.sent > 0 || summary.skipped > 0) {
           this.loadTransactions();
+          this.loadReminderCandidates();
         }
       },
       error: (err) => {
@@ -131,7 +237,7 @@ export class TransactionsComponent implements OnInit {
 
   dismissReminderSummary(): void {
     this.reminderSummary = null;
-    this.lastRunForced = false;
+    this.lastRunMode = null;
     this.reminderDetailFilter = 'all';
   }
 
@@ -141,6 +247,35 @@ export class TransactionsComponent implements OnInit {
       return details;
     }
     return details.filter((item) => item.status === this.reminderDetailFilter);
+  }
+
+  getDetailEmailAddress(detail: ReminderRunDetail): string | null {
+    if (typeof detail.email === 'string' && detail.email.trim()) {
+      return detail.email;
+    }
+    const candidate = this.reminderCandidates.find((c) => c.transactionId === detail.id);
+    return candidate?.email || null;
+  }
+
+  getCandidateIneligibleLabel(reason?: string | null): string {
+    switch (reason) {
+      case 'waiting_30m_delay':
+        return 'Waiting 30m delay';
+      case 'in_24h_cooldown':
+        return 'In 24h cooldown';
+      case 'max_reminders_reached':
+        return 'Max reminders (2+)';
+      case 'event_missing':
+        return 'Event missing';
+      case 'event_inactive':
+        return 'Event inactive';
+      case 'event_ended':
+        return 'Event ended';
+      case 'no_contact_info':
+        return 'No contact info';
+      default:
+        return reason || 'Not eligible';
+    }
   }
 
   getSkipReasonLabel(reason?: string): string {

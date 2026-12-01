@@ -3,72 +3,241 @@
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
     <h2 class="text-2xl font-semibold text-white">Transactions Management</h2>
 
-    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-      <label
-        class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800 border text-xs cursor-pointer select-none"
-        [ngClass]="forceReminderRun ? 'border-red-500/60 text-red-200 bg-red-950/30' : 'border-gray-700 text-gray-300'"
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="sendToSelectedCandidates()"
+        [disabled]="selectedTransactionIds.length === 0 || isRunningReminders"
+        class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
       >
-        <input
-          type="checkbox"
-          [(ngModel)]="forceReminderRun"
-          [disabled]="isRunningReminders"
-          class="rounded border-gray-600 bg-gray-700 text-red-500 focus:ring-red-500 cursor-pointer"
-        />
-        <span>Force send (ignore 30m/24h cooldown &amp; 2-reminder cap)</span>
-        <span
-          *ngIf="forceReminderRun"
-          class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-red-900/60 text-red-300 border border-red-500/40"
-        >
-          Testing
+        <span>Send to Selected (Test)</span>
+        <span class="px-1.5 py-0.5 text-xs rounded-full bg-blue-900/70 text-blue-100">
+          {{ selectedTransactionIds.length }}
         </span>
-      </label>
+      </button>
+
+      <button
+        type="button"
+        (click)="runSchedulerNow()"
+        [disabled]="isRunningReminders"
+        class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+      >
+        <svg
+          *ngIf="isRunningReminders"
+          class="w-4 h-4 animate-spin"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <svg
+          *ngIf="!isRunningReminders"
+          class="w-4 h-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        <span>{{ isRunningReminders ? 'Running...' : 'Run Scheduler Now' }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="forceRunAll()"
+        [disabled]="isRunningReminders"
+        title="Bypass 30m/24h cooldown and 2-reminder cap for all pending transactions in last 7 days"
+        class="inline-flex items-center justify-center px-3 py-2 bg-gray-800 hover:bg-red-900/50 text-red-300 border border-red-500/40 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium rounded-lg transition cursor-pointer"
+      >
+        Force Run All
+      </button>
+    </div>
+  </div>
+
+  <!-- Test / Select Specific Users (Pending Reminder Candidates) Panel -->
+  <div class="mb-6 bg-gray-800 border border-gray-700 rounded-lg p-5 shadow-md">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h3 class="text-lg font-semibold text-white">Test / Select Specific Users (Pending Reminders)</h3>
+          <span class="px-2 py-0.5 text-xs rounded-full bg-gray-700 text-gray-300 border border-gray-600">
+            {{ reminderCandidates.length }} candidate(s) • Last 7 days
+          </span>
+        </div>
+        <p class="text-xs text-gray-400 mt-0.5">
+          Select specific pending transactions to send a targeted test reminder (`force: true`), or run the scheduler across all eligible users.
+        </p>
+      </div>
 
       <div class="flex items-center gap-2">
         <button
           type="button"
-          (click)="runPendingReminders()"
-          [disabled]="isRunningReminders"
-          class="inline-flex items-center justify-center gap-2 px-4 py-2 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
-          [ngClass]="forceReminderRun ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'"
+          (click)="loadReminderCandidates()"
+          [disabled]="isLoadingCandidates"
+          class="px-3 py-1.5 text-xs font-medium text-gray-200 bg-gray-700 hover:bg-gray-600 rounded border border-gray-600 disabled:opacity-50 cursor-pointer"
         >
-          <svg
-            *ngIf="isRunningReminders"
-            class="w-4 h-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-          </svg>
-          <svg
-            *ngIf="!isRunningReminders"
-            class="w-4 h-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-          </svg>
-          <span>
-            {{
-              isRunningReminders
-                ? 'Running Reminders...'
-                : (forceReminderRun ? 'Force Run Reminders' : 'Run Payment Reminders')
-            }}
-          </span>
+          {{ isLoadingCandidates ? 'Refreshing...' : 'Refresh Candidates' }}
         </button>
-
         <button
-          *ngIf="!forceReminderRun"
           type="button"
-          (click)="runPendingReminders(true)"
-          [disabled]="isRunningReminders"
-          title="Bypass 30m/24h cooldown and 2-reminder cap for testing"
-          class="inline-flex items-center justify-center px-3 py-2 bg-gray-800 hover:bg-red-900/50 text-red-300 border border-red-500/40 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium rounded-lg transition cursor-pointer"
+          (click)="showCandidateSelector = !showCandidateSelector"
+          class="px-3 py-1.5 text-xs font-medium text-gray-300 bg-gray-900 hover:bg-gray-700 rounded border border-gray-600 cursor-pointer"
         >
-          Force Run
+          {{ showCandidateSelector ? 'Collapse' : 'Expand' }}
         </button>
+      </div>
+    </div>
+
+    <div *ngIf="showCandidateSelector">
+      <!-- Candidate Search & Selection Bar -->
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+        <div class="flex gap-2 flex-grow max-w-lg">
+          <input
+            type="text"
+            [(ngModel)]="candidateSearchTerm"
+            (keyup.enter)="searchCandidates()"
+            placeholder="Search candidates by name, email, phone, event, receipt, or ID..."
+            class="block w-full p-2 text-sm text-gray-100 border border-gray-600 rounded-lg bg-gray-900 placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
+          />
+          <button
+            type="button"
+            (click)="searchCandidates()"
+            class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg cursor-pointer"
+          >
+            Search
+          </button>
+          <button
+            *ngIf="candidateSearchTerm"
+            type="button"
+            (click)="clearCandidateSearch()"
+            class="px-3 py-2 bg-gray-700 hover:bg-gray-600 text-gray-300 text-sm font-medium rounded-lg cursor-pointer"
+          >
+            Clear
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-gray-300">
+          <span>
+            Selected: <strong class="text-white">{{ selectedTransactionIds.length }}</strong>
+          </span>
+          <button
+            *ngIf="selectedTransactionIds.length > 0"
+            type="button"
+            (click)="clearSelectedCandidates()"
+            class="text-blue-400 hover:text-blue-300 underline cursor-pointer"
+          >
+            Clear selection
+          </button>
+        </div>
+      </div>
+
+      <!-- Candidates Loading -->
+      <div *ngIf="isLoadingCandidates" class="text-center my-4">
+        <div class="inline-block w-5 h-5 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+
+      <!-- Candidates Table -->
+      <div *ngIf="!isLoadingCandidates && reminderCandidates.length > 0" class="overflow-x-auto max-h-80 overflow-y-auto border border-gray-700 rounded-lg">
+        <table class="min-w-full bg-gray-900 text-xs text-left text-gray-200">
+          <thead class="bg-gray-800 text-gray-300 sticky top-0 z-10">
+            <tr>
+              <th class="px-3 py-2.5 border-b border-gray-700 w-10">
+                <input
+                  type="checkbox"
+                  [checked]="areAllVisibleCandidatesSelected()"
+                  (change)="toggleSelectAllVisibleCandidates()"
+                  title="Select / Deselect all visible candidates"
+                  class="rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                />
+              </th>
+              <th class="px-3 py-2.5 border-b border-gray-700">Customer</th>
+              <th class="px-3 py-2.5 border-b border-gray-700">Event</th>
+              <th class="px-3 py-2.5 border-b border-gray-700">Amount &amp; Created At</th>
+              <th class="px-3 py-2.5 border-b border-gray-700">Reminder Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let candidate of reminderCandidates"
+              (click)="toggleCandidateSelection(candidate.transactionId)"
+              class="border-t border-gray-800 hover:bg-gray-800/70 transition cursor-pointer"
+              [ngClass]="{ 'bg-blue-950/30': isCandidateSelected(candidate.transactionId) }"
+            >
+              <td class="px-3 py-2.5" (click)="$event.stopPropagation()">
+                <input
+                  type="checkbox"
+                  [checked]="isCandidateSelected(candidate.transactionId)"
+                  (change)="toggleCandidateSelection(candidate.transactionId)"
+                  class="rounded border-gray-600 bg-gray-700 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                />
+              </td>
+
+              <td class="px-3 py-2.5">
+                <div class="font-medium text-white">{{ candidate.customerName }}</div>
+                <div class="text-gray-400 mt-0.5">{{ candidate.phone || 'No phone' }}</div>
+                <div class="text-gray-400">{{ candidate.email || 'No email' }}</div>
+              </td>
+
+              <td class="px-3 py-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-medium text-white">{{ candidate.eventTitle }}</span>
+                  <span
+                    *ngIf="candidate.eventStatus"
+                    class="px-1.5 py-0.5 rounded text-[10px] font-medium border"
+                    [ngClass]="
+                      candidate.eventStatus === 'active'
+                        ? 'bg-green-900/40 text-green-300 border-green-500/40'
+                        : 'bg-gray-700 text-gray-300 border-gray-600'
+                    "
+                  >
+                    {{ candidate.eventStatus }}
+                  </span>
+                </div>
+                <div *ngIf="candidate.receipt" class="text-[11px] font-mono text-gray-500 mt-0.5">
+                  {{ candidate.receipt }}
+                </div>
+              </td>
+
+              <td class="px-3 py-2.5 whitespace-nowrap">
+                <div class="font-medium text-white">{{ candidate.amount | currency:'INR' }}</div>
+                <div class="text-gray-400 mt-0.5">{{ candidate.createdAt | date:'medium' }}</div>
+              </td>
+
+              <td class="px-3 py-2.5">
+                <div class="flex flex-col gap-1">
+                  <span
+                    *ngIf="candidate.isEligibleNow"
+                    class="inline-block w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold bg-green-900/50 text-green-300 border border-green-500/40"
+                  >
+                    Eligible Now
+                  </span>
+                  <span
+                    *ngIf="!candidate.isEligibleNow"
+                    class="inline-block w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-900/50 text-amber-300 border border-amber-500/40"
+                    [title]="candidate.ineligibleReason || ''"
+                  >
+                    {{ getCandidateIneligibleLabel(candidate.ineligibleReason) }}
+                  </span>
+                  <div class="text-[11px] text-gray-400">
+                    Sent: {{ candidate.pendingReminderCount }} / 2
+                    <span *ngIf="candidate.lastPendingReminderSentAt">
+                      • Last: {{ candidate.lastPendingReminderSentAt | date:'short' }}
+                    </span>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div
+        *ngIf="!isLoadingCandidates && reminderCandidates.length === 0"
+        class="p-4 bg-gray-900 border border-gray-700 rounded text-sm text-gray-400 text-center"
+      >
+        No pending reminder candidates found for the last 7 days.
       </div>
     </div>
   </div>
@@ -79,21 +248,31 @@
     class="mb-6 bg-gray-800 border border-gray-700 rounded-lg p-5 shadow-md"
   >
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-      <div class="flex flex-wrap items-center gap-2">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-lg font-semibold text-white">Pending Payment Reminder Run Summary</h3>
-            <span
-              *ngIf="lastRunForced"
-              class="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-full bg-red-900/50 text-red-300 border border-red-500/40"
-            >
-              Forced Run (Cooldowns Bypassed)
-            </span>
-          </div>
-          <p class="text-xs text-gray-400">
-            Inspect eligible pending transactions and last-7-day diagnostics from this manual run.
-          </p>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-lg font-semibold text-white">Pending Payment Reminder Run Summary</h3>
+          <span
+            *ngIf="reminderSummary.targeted || lastRunMode === 'targeted'"
+            class="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-full bg-blue-900/50 text-blue-300 border border-blue-500/40"
+          >
+            Targeted Test Send
+          </span>
+          <span
+            *ngIf="!reminderSummary.targeted && lastRunMode === 'force_all'"
+            class="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-full bg-red-900/50 text-red-300 border border-red-500/40"
+          >
+            Forced Run All (Cooldowns Bypassed)
+          </span>
+          <span
+            *ngIf="!reminderSummary.targeted && lastRunMode === 'scheduled'"
+            class="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-full bg-amber-900/50 text-amber-300 border border-amber-500/40"
+          >
+            Scheduled Run
+          </span>
         </div>
+        <p class="text-xs text-gray-400 mt-0.5">
+          Inspect eligible pending transactions, diagnostics, and per-user delivery results.
+        </p>
       </div>
       <button
         type="button"
@@ -201,13 +380,15 @@
         </button>
       </div>
 
-      <div class="overflow-x-auto max-h-72 overflow-y-auto border border-gray-700 rounded-lg">
+      <div class="overflow-x-auto max-h-80 overflow-y-auto border border-gray-700 rounded-lg">
         <table class="min-w-full bg-gray-900 text-xs text-left text-gray-200">
           <thead class="bg-gray-800 text-gray-300 sticky top-0">
             <tr>
+              <th class="px-3 py-2 border-b border-gray-700">Customer</th>
+              <th class="px-3 py-2 border-b border-gray-700">Event</th>
               <th class="px-3 py-2 border-b border-gray-700">Transaction ID</th>
               <th class="px-3 py-2 border-b border-gray-700">Outcome</th>
-              <th class="px-3 py-2 border-b border-gray-700">Delivery / Reason Details</th>
+              <th class="px-3 py-2 border-b border-gray-700">Channels / Reason / Errors</th>
             </tr>
           </thead>
           <tbody>
@@ -215,7 +396,31 @@
               *ngFor="let detail of getFilteredReminderDetails()"
               class="border-t border-gray-800 hover:bg-gray-800/60"
             >
-              <td class="px-3 py-2 font-mono text-gray-300">{{ detail.id }}</td>
+              <td class="px-3 py-2">
+                <div class="font-medium text-white">{{ detail.customerName || '—' }}</div>
+                <div *ngIf="detail.phone" class="text-gray-400">{{ detail.phone }}</div>
+                <div *ngIf="getDetailEmailAddress(detail) as emailAddr" class="text-gray-400">
+                  {{ emailAddr }}
+                </div>
+              </td>
+
+              <td class="px-3 py-2">
+                <div class="font-medium text-white">{{ detail.eventTitle || '—' }}</div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span
+                    *ngIf="detail.eventStatus"
+                    class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-600 text-[10px] text-gray-300"
+                  >
+                    {{ detail.eventStatus }}
+                  </span>
+                  <span *ngIf="detail.eventId" class="font-mono text-[10px] text-gray-500">
+                    {{ detail.eventId }}
+                  </span>
+                </div>
+              </td>
+
+              <td class="px-3 py-2 font-mono text-gray-400">{{ detail.id }}</td>
+
               <td class="px-3 py-2">
                 <span
                   class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
@@ -228,6 +433,7 @@
                   {{ detail.status | titlecase }}
                 </span>
               </td>
+
               <td class="px-3 py-2">
                 <ng-container *ngIf="detail.status === 'sent'">
                   <div class="flex flex-wrap gap-2">
@@ -244,6 +450,10 @@
                       Email: {{ detail.email ? 'Sent' : 'Not sent' }}
                     </span>
                   </div>
+                  <div *ngIf="detail.whatsappError || detail.emailError" class="text-[11px] text-amber-300 mt-1 space-y-0.5">
+                    <div *ngIf="detail.whatsappError">WhatsApp: {{ detail.whatsappError }}</div>
+                    <div *ngIf="detail.emailError">Email: {{ detail.emailError }}</div>
+                  </div>
                 </ng-container>
 
                 <ng-container *ngIf="detail.status === 'skipped'">
@@ -251,16 +461,6 @@
                     <div>
                       <span class="text-amber-200 font-medium">{{ getSkipReasonLabel(detail.reason) }}</span>
                       <span *ngIf="detail.reason" class="text-gray-500 ml-1">({{ detail.reason }})</span>
-                    </div>
-                    <div *ngIf="detail.eventTitle || detail.eventStatus || detail.eventId" class="text-[11px] text-gray-400 flex flex-wrap items-center gap-2">
-                      <span *ngIf="detail.eventTitle">Event: <span class="text-gray-200">{{ detail.eventTitle }}</span></span>
-                      <span
-                        *ngIf="detail.eventStatus"
-                        class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-600 text-gray-300"
-                      >
-                        status: {{ detail.eventStatus }}
-                      </span>
-                      <span *ngIf="detail.eventId" class="font-mono text-gray-400">eventId: {{ detail.eventId }}</span>
                     </div>
                   </div>
                 </ng-container>

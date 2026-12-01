@@ -64,6 +64,30 @@ export interface TransactionResponse {
   };
 }
 
+export interface ReminderCandidate {
+  transactionId: string;
+  receipt?: string;
+  amount: number;
+  createdAt: string;
+  rzpOrderId?: string;
+  userId?: string | null;
+  customerName: string;
+  email?: string | null;
+  phone?: string | null;
+  eventId?: string | null;
+  eventTitle: string;
+  eventStatus?: string | null;
+  pendingReminderCount: number;
+  lastPendingReminderSentAt?: string | null;
+  isEligibleNow: boolean;
+  ineligibleReason?: string | null;
+}
+
+export interface ReminderCandidatesResponse {
+  success: boolean;
+  data: ReminderCandidate[];
+}
+
 export interface ReminderDiagnostics {
   totalPendingLast7Days: number;
   waitingInitialDelay30m: number;
@@ -74,13 +98,15 @@ export interface ReminderDiagnostics {
 
 export interface ReminderRunDetail {
   id: string;
+  customerName?: string;
+  email?: boolean | string | null;
+  phone?: string | null;
   eventId?: string | null;
   eventTitle?: string;
   eventStatus?: string;
   status: 'sent' | 'skipped' | 'failed';
   reason?: string;
   whatsapp?: boolean;
-  email?: boolean;
   whatsappError?: string;
   emailError?: string;
   error?: string;
@@ -91,6 +117,7 @@ export interface ReminderRunSummary {
   sent: number;
   skipped: number;
   failed: number;
+  targeted?: boolean;
   skippedRun?: boolean;
   details?: ReminderRunDetail[];
   diagnostics?: ReminderDiagnostics | null;
@@ -99,6 +126,12 @@ export interface ReminderRunSummary {
 export interface ReminderRunResponse {
   success: boolean;
   data: ReminderRunSummary;
+}
+
+export interface TriggerRemindersOptions {
+  force?: boolean;
+  transactionIds?: string[];
+  userIds?: string[];
 }
 
 @Injectable({
@@ -141,11 +174,21 @@ export class PaymentService {
     return this.http.get<TransactionResponse>(`${this.baseUrl}/`, { params });
   }
 
+  // Get selectable pending transaction candidates for manual reminder testing (admin only)
+  getPendingReminderCandidates(days: number = 7, search: string = ''): Observable<ReminderCandidatesResponse> {
+    let params = new HttpParams().set('days', days.toString());
+    if (search && search.trim()) {
+      params = params.set('search', search.trim());
+    }
+    return this.http.get<ReminderCandidatesResponse>(`${this.baseUrl}/reminders/candidates`, { params });
+  }
+
   // Manually trigger pending payment reminders (admin only)
-  triggerPendingPaymentReminders(force: boolean = false): Observable<ReminderRunResponse> {
-    return this.http.post<ReminderRunResponse>(
-      `${this.baseUrl}/reminders/run`,
-      force ? { force: true } : {}
-    );
+  triggerPendingPaymentReminders(
+    options: TriggerRemindersOptions | boolean = {}
+  ): Observable<ReminderRunResponse> {
+    const body: TriggerRemindersOptions =
+      typeof options === 'boolean' ? (options ? { force: true } : {}) : options;
+    return this.http.post<ReminderRunResponse>(`${this.baseUrl}/reminders/run`, body);
   }
 }
