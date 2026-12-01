@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { Offer, OfferService } from '../../core/services/offers/offer.service';
+import { Offer, OfferService, OfferPaginationOptions } from '../../core/services/offers/offer.service';
 
 @Component({
   selector: 'app-admin-offers',
@@ -8,8 +8,11 @@ import { Offer, OfferService } from '../../core/services/offers/offer.service';
 })
 export class OffersComponent implements OnInit {
   offers: Offer[] = [];
-  filteredOffers: Offer[] = [];
   isLoading = true;
+  currentPage = 1;
+  itemsPerPage = 10;
+  totalItems = 0;
+  totalPages = 0;
   searchTerm = '';
 
   constructor(private offerService: OfferService) {}
@@ -20,10 +23,17 @@ export class OffersComponent implements OnInit {
 
   loadOffers(): void {
     this.isLoading = true;
-    this.offerService.getOffers().subscribe({
+    const params: OfferPaginationOptions = {
+      page: this.currentPage,
+      limit: this.itemsPerPage,
+      search: this.searchTerm || undefined
+    };
+
+    this.offerService.getOffers(params).subscribe({
       next: (response) => {
-        this.offers = response.data;
-        this.filteredOffers = [...this.offers];
+        this.offers = response.data || [];
+        this.totalItems = response.pagination?.total ?? (response.data?.length || 0);
+        this.totalPages = response.pagination?.totalPages ?? (this.totalItems > 0 ? Math.ceil(this.totalItems / this.itemsPerPage) : 0);
         this.isLoading = false;
       },
       error: (err) => {
@@ -33,17 +43,14 @@ export class OffersComponent implements OnInit {
     });
   }
 
-  filterOffers(): void {
-    if (!this.searchTerm) {
-      this.filteredOffers = [...this.offers];
-      return;
-    }
+  searchOffers(): void {
+    this.currentPage = 1; // Reset to first page when searching
+    this.loadOffers();
+  }
 
-    const term = this.searchTerm.toLowerCase();
-    this.filteredOffers = this.offers.filter(offer => 
-      offer.title.toLowerCase().includes(term) || 
-      (offer.description && offer.description.toLowerCase().includes(term))
-    );
+  clearSearch(): void {
+    this.searchTerm = '';
+    this.searchOffers();
   }
 
   toggleOfferStatus(offer: Offer): void {
@@ -54,12 +61,50 @@ export class OffersComponent implements OnInit {
     this.offerService.editOffer(offer._id!, { status: newStatus }).subscribe({
       next: () => {
         offer.status = newStatus;
-        // Update the filtered offers if needed
-        this.filterOffers();
       },
       error: (err) => {
         console.error('Error updating offer status:', err);
       }
     });
+  }
+
+  pageChanged(page: number): void {
+    if (page < 1 || page > this.totalPages || page === this.currentPage) return;
+    this.currentPage = page;
+    this.loadOffers();
+  }
+
+  getPageNumbers(): number[] {
+    const pages: number[] = [];
+    const maxVisiblePages = 5;
+
+    if (this.totalPages <= maxVisiblePages) {
+      for (let i = 1; i <= this.totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      let startPage: number, endPage: number;
+
+      if (this.currentPage <= Math.ceil(maxVisiblePages / 2)) {
+        startPage = 1;
+        endPage = maxVisiblePages;
+      } else if (this.currentPage + Math.floor(maxVisiblePages / 2) >= this.totalPages) {
+        startPage = this.totalPages - maxVisiblePages + 1;
+        endPage = this.totalPages;
+      } else {
+        startPage = this.currentPage - Math.floor(maxVisiblePages / 2);
+        endPage = this.currentPage + Math.floor(maxVisiblePages / 2);
+      }
+
+      for (let i = startPage; i <= endPage; i++) {
+        pages.push(i);
+      }
+    }
+
+    return pages;
+  }
+
+  getMinValue(a: number, b: number): number {
+    return Math.min(a, b);
   }
 }

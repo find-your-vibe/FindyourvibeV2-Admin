@@ -14,7 +14,7 @@
  * ```
  */
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
 
@@ -42,6 +42,23 @@ export interface Offer {
   updatedAt?: Date;
 }
 
+export interface OfferResponse {
+  success: boolean;
+  data: Offer[];
+  pagination?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface OfferPaginationOptions {
+  page?: number;
+  limit?: number;
+  search?: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -51,12 +68,18 @@ export class OfferService {
   constructor(private http: HttpClient) {}
 
   /**
-   * Get all offers.
+   * Get offers with optional pagination and search.
    *
-   * @returns An observable containing a success flag and an array of offers.
+   * @param options Pagination and search options
+   * @returns An observable containing a success flag, array of offers, and pagination metadata.
    */
-  getOffers(): Observable<{ success: boolean; data: Offer[] }> {
-    return this.http.get<{ success: boolean; data: Offer[] }>(this.apiUrl);
+  getOffers(options?: OfferPaginationOptions): Observable<OfferResponse> {
+    let params = new HttpParams();
+    if (options?.page) params = params.set('page', options.page.toString());
+    if (options?.limit) params = params.set('limit', options.limit.toString());
+    if (options?.search) params = params.set('search', options.search);
+
+    return this.http.get<OfferResponse>(this.apiUrl, { params });
   }
 
   /**

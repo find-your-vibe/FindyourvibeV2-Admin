@@ -55,8 +55,29 @@
           </thead>
           <tbody>
             <tr *ngFor="let event of events" class="hover:bg-gray-800 transition">
-              <td class="px-4 py-2 border-b border-gray-700">{{ event.title }} 
-                <span *ngIf=" event.tickets.length>0" class="bg-white/50 text-white text-xs rounded-full px-2 py-px border border-white">Ticket</span>
+              <td class="px-4 py-2 border-b border-gray-700">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span>{{ event.title }}</span>
+                  <span
+                    *ngIf="event.tickets && event.tickets.length > 0"
+                    [title]="getTicketSummary(event)"
+                    class="bg-white/20 text-white text-xs rounded-full px-2 py-px border border-white/40"
+                  >
+                    Ticket ({{ event.tickets.length }})
+                  </span>
+                  <span
+                    *ngIf="areAllTicketsSoldOut(event)"
+                    class="bg-red-900/50 text-red-300 text-xs rounded-full px-2 py-px border border-red-500/40"
+                  >
+                    Sold Out
+                  </span>
+                  <span
+                    *ngIf="hasSoldOutTickets(event) && !areAllTicketsSoldOut(event)"
+                    class="bg-amber-900/50 text-amber-300 text-xs rounded-full px-2 py-px border border-amber-500/40"
+                  >
+                    Partial Sold Out
+                  </span>
+                </div>
               </td>
               <td class="px-4 py-2 border-b border-gray-700">
                 <div class="font-medium text-white">{{ event.organizer?.name || 'Unknown' }}</div>
@@ -120,6 +141,7 @@
                 >
                   Delete
                 </button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -154,7 +176,7 @@
           Next
         </button>
       </div>
-      <div class="mt-2 text-center text-sm text-gray-500">
+      <div class="mt-2 text-center text-sm text-gray-500" *ngIf="totalItems > 0">
         Showing {{ (currentPage - 1) * itemsPerPage + 1 }} to 
         {{ getMinValue(currentPage * itemsPerPage, totalItems) }} of {{ totalItems }} events
       </div>

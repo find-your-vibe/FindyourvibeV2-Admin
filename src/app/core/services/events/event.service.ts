@@ -25,22 +25,25 @@ export interface SingleEventResponse {
 }
 
 interface CouponItem {
-  _id: string,
-  code: string,
-  value: number,
-  expiry: string
+  _id: string;
+  code: string;
+  value: number;
+  expiry: string;
 }
 
 export interface EventTicket {
-  title: string,
-  occupancy: number,
-  seats: number,
-  description: string,
-  _id?: string,
-  seatsLeft: number,
-  price: number,
-  dates?: string[],
-  ticketDate: Date | null,
+  title: string;
+  ticketName?: string;
+  occupancy: number;
+  seats: number;
+  description: string;
+  _id?: string;
+  seatsLeft: number;
+  price: number;
+  dates?: string[];
+  ticketDate: Date | null;
+  isSoldOut?: boolean;
+  validForAllDates?: boolean;
 }
 
 export interface EventOrganizer {
@@ -75,6 +78,7 @@ export interface EventItem {
     _id?: string;
   };
   description: string;
+  priceType?: string;
   price: string;
   postedBy: string;
   organizer?: EventOrganizer;
@@ -127,27 +131,27 @@ export class EventService {
    * @returns Observable of events array
    */
   // Update the getEvents method in EventService to return Observable<EventResponse>
-getEvents(options: PaginationOptions = { page: 1, limit: 10 }): Observable<EventResponse> {
-  let params = new HttpParams();
-  if (options.page) params = params.set('page', options.page.toString());
-  if (options.limit) params = params.set('limit', options.limit.toString());
-  if (options.search) params = params.set('search', options.search);
+  getEvents(options: PaginationOptions = { page: 1, limit: 10 }): Observable<EventResponse> {
+    let params = new HttpParams();
+    if (options.page) params = params.set('page', options.page.toString());
+    if (options.limit) params = params.set('limit', options.limit.toString());
+    if (options.search) params = params.set('search', options.search);
 
-  return this.http.get<EventResponse>(this.apiUrl, { params }).pipe(
-    tap(response => {
-      if (response && response.success && response.pagination) {
-        this.paginationInfo.next(response.pagination);
-        // Update cache with new data
-        this.eventsCache$.next(response.data);
-        this.isDataLoaded = true;
-      }
-    }),
-    catchError(error => {
-      console.error('Error fetching events:', error);
-      return of({ success: false, data: [], pagination: undefined });
-    })
-  );
-}
+    return this.http.get<EventResponse>(this.apiUrl, { params }).pipe(
+      tap(response => {
+        if (response && response.success && response.pagination) {
+          this.paginationInfo.next(response.pagination);
+          // Update cache with new data
+          this.eventsCache$.next(response.data);
+          this.isDataLoaded = true;
+        }
+      }),
+      catchError(error => {
+        console.error('Error fetching events:', error);
+        return of({ success: false, data: [], pagination: undefined });
+      })
+    );
+  }
 
   /**
    * Gets pagination information for the current events query
@@ -285,6 +289,27 @@ getEvents(options: PaginationOptions = { page: 1, limit: 10 }): Observable<Event
   }
 
   /**
+   * Toggle sold-out status for an individual ticket
+   *
+   * @param eventId ID of the event
+   * @param ticketId ID of the ticket
+   */
+  toggleTicketSoldOut(
+    eventId: string,
+    ticketId: string
+  ): Observable<{
+    success: boolean;
+    message: string;
+    data: { ticketId: string; isSoldOut: boolean; tickets: EventTicket[] };
+  }> {
+    return this.http.patch<{
+      success: boolean;
+      message: string;
+      data: { ticketId: string; isSoldOut: boolean; tickets: EventTicket[] };
+    }>(`${this.apiUrl}/${eventId}/tickets/${ticketId}/toggle-sold-out`, {});
+  }
+
+  /**
    * Delete an event
    * 
    * @param eventId ID of the event to delete
@@ -349,10 +374,10 @@ getEvents(options: PaginationOptions = { page: 1, limit: 10 }): Observable<Event
   }
 
   /**
-   * Create a new coupon for an event
+   * Delete a coupon from an event
    * 
    * @param eventId ID of the event
-   * @param coupon Coupon object to create
+   * @param couponId ID of the coupon
    */
   deleteCoupon(eventId: string, couponId: string): Observable<boolean> {
     return this.http.delete<{success: boolean, message?: string}>(
@@ -370,6 +395,7 @@ getEvents(options: PaginationOptions = { page: 1, limit: 10 }): Observable<Event
       })
     );
   }
+
   /**
    * Create a new coupon for an event
    * 

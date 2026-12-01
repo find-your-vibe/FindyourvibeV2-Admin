@@ -1,18 +1,19 @@
+<app-toaster></app-toaster>
 <div
-  class="min-h-screen container mx-auto px-4 max-w-7xl py-6 dark:text-gray-100"
+  class="min-h-screen container mx-auto px-4 max-w-7xl py-6 bg-gray-900 dark:text-gray-100 text-gray-100"
 >
-  <h2 class="text-2xl font-semibold mb-6">Users Management</h2>
+  <h2 class="text-2xl font-semibold mb-6 text-white">Users Management</h2>
 
   <!-- Search and Filter -->
   <div
-    class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6"
+    class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-6"
   >
-    <div class="w-full md:w-1/2">
-      <label class="block text-sm font-medium mb-1">Search Users</label>
+    <div class="w-full lg:w-1/2">
+      <label class="block text-sm font-medium mb-1 text-gray-300">Search Users</label>
       <div class="flex gap-2">
         <input
           type="text"
-          placeholder="Search users..."
+          placeholder="Search users by name, email, or phone..."
           [(ngModel)]="searchQuery"
           (keyup.enter)="searchUsers()"
           class="block w-full p-2 text-sm text-gray-100 border border-gray-600 rounded-lg bg-gray-800 placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
@@ -23,28 +24,50 @@
         >
           Search
         </button>
+        <button
+          *ngIf="searchQuery"
+          (click)="clearSearch()"
+          class="px-4 py-2 bg-gray-700 text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 cursor-pointer"
+        >
+          Clear
+        </button>
       </div>
     </div>
 
-    <div class="w-full md:w-auto">
-      <label class="block text-sm font-medium mb-1">Users Per Page</label>
-      <select
-        [(ngModel)]="itemsPerPage"
-        (change)="loadUsers()"
-        class="dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 rounded-md px-3 py-2 w-full md:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500"
-      >
-        <option value="5">5 per page</option>
-        <option value="10">10 per page</option>
-        <option value="20">20 per page</option>
-        <option value="50">50 per page</option>
-      </select>
+    <div class="flex flex-col sm:flex-row gap-4 w-full lg:w-auto">
+      <div class="w-full sm:w-auto">
+        <label class="block text-sm font-medium mb-1 text-gray-300">Account Status</label>
+        <select
+          [(ngModel)]="selectedStatus"
+          (change)="onStatusChange()"
+          class="border dark:border-gray-700 border-gray-700 bg-gray-800 dark:bg-gray-800 text-gray-100 dark:text-gray-100 rounded-md px-3 py-2 text-sm w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="all">All Users</option>
+          <option value="active">Active Users</option>
+          <option value="deleted">Deactivated Users</option>
+        </select>
+      </div>
+
+      <div class="w-full sm:w-auto">
+        <label class="block text-sm font-medium mb-1 text-gray-300">Users Per Page</label>
+        <select
+          [(ngModel)]="itemsPerPage"
+          (change)="onItemsPerPageChange()"
+          class="border dark:border-gray-700 border-gray-700 bg-gray-800 dark:bg-gray-800 text-gray-100 dark:text-gray-100 rounded-md px-3 py-2 text-sm w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="5">5 per page</option>
+          <option value="10">10 per page</option>
+          <option value="20">20 per page</option>
+          <option value="50">50 per page</option>
+        </select>
+      </div>
     </div>
   </div>
 
   <!-- Loader -->
-  <div *ngIf="isLoading" class="text-center my-8">
+  <div *ngIf="isLoading" class="flex justify-center my-8">
     <div
-      class="animate-spin rounded-full h-10 w-10 border-t-4 border-blue-500"
+      class="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent"
     ></div>
   </div>
 
@@ -52,28 +75,31 @@
   <div *ngIf="!isLoading">
     <div class="overflow-x-auto">
       <table
-        class="min-w-full dark:bg-gray-900 dark:border-gray-700 border border-gray-200 rounded-lg shadow-sm"
+        class="min-w-full bg-gray-900 dark:bg-gray-900 border border-gray-700 dark:border-gray-700 rounded-lg shadow-sm text-sm text-gray-200"
       >
         <thead
-          class="dark:bg-gray-800 dark:text-gray-100 text-sm font-semibold"
+          class="bg-gray-800 dark:bg-gray-800 text-gray-100 dark:text-gray-100 text-sm font-semibold"
         >
           <tr>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Name
             </th>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Email
             </th>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Phone
             </th>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Role
             </th>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
+              Status
+            </th>
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Joined
             </th>
-            <th class="text-left px-4 py-2 border-b dark:border-gray-700">
+            <th class="text-left px-4 py-2 border-b border-gray-700 dark:border-gray-700">
               Actions
             </th>
           </tr>
@@ -81,16 +107,18 @@
         <tbody>
           <tr
             *ngFor="let user of users"
-            class="border-t dark:border-gray-700 dark:hover:bg-gray-800"
+            class="border-t border-gray-700 dark:border-gray-700 hover:bg-gray-800 dark:hover:bg-gray-800 transition"
+            [ngClass]="{ 'opacity-80': user.isDeleted }"
           >
-            <td class="px-4 py-2">{{ user.name }}</td>
+            <td class="px-4 py-2 font-medium text-white">{{ user.name }}</td>
             <td class="px-4 py-2">{{ user.email }}</td>
-            <td class="px-4 py-2">{{ user.phone || "N/A" }}</td>
+            <td class="px-4 py-2">{{ user.phone || 'N/A' }}</td>
             <td class="px-4 py-2">
               <select
                 [(ngModel)]="user.role"
                 (change)="onRoleChange(user, $event)"
-                class="dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                [disabled]="!!user.isDeleted"
+                class="border border-gray-700 dark:border-gray-700 bg-gray-800 dark:bg-gray-800 text-gray-100 dark:text-gray-100 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <option value="user">User</option>
                 <option value="admin">Admin</option>
@@ -98,14 +126,49 @@
               </select>
             </td>
             <td class="px-4 py-2">
-              {{ user.createdAt | date : "mediumDate" }}
+              <div *ngIf="user.isDeleted; else activeBadge" class="inline-flex flex-col">
+                <span
+                  class="bg-red-900/50 text-red-300 px-2 py-1 rounded-full text-xs font-medium inline-block w-fit"
+                  [title]="user.deletedAt ? ('Deactivated on ' + (user.deletedAt | date : 'medium')) : 'Deactivated'"
+                >
+                  Deactivated
+                </span>
+                <span *ngIf="user.deletedAt" class="text-xs text-gray-400 mt-0.5">
+                  {{ user.deletedAt | date : 'mediumDate' }}
+                </span>
+              </div>
+              <ng-template #activeBadge>
+                <span
+                  class="bg-green-900/50 text-green-300 px-2 py-1 rounded-full text-xs font-medium inline-block"
+                >
+                  Active
+                </span>
+              </ng-template>
+            </td>
+            <td class="px-4 py-2">
+              {{ user.createdAt | date : 'mediumDate' }}
             </td>
             <td class="px-4 py-2">
               <button
+                *ngIf="!user.isDeleted"
                 (click)="deleteUser(user._id!)"
-                class="text-red-400 hover:text-red-500 font-medium text-sm flex items-center gap-1"
+                class="px-2.5 py-1 text-xs font-medium text-red-300 border border-red-500/50 bg-red-900/30 rounded hover:bg-red-900/60 transition flex items-center gap-1.5 cursor-pointer"
               >
-                <i class="bi bi-trash"></i> Delete
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+                Deactivate
+              </button>
+
+              <button
+                *ngIf="user.isDeleted"
+                (click)="restoreUser(user._id!)"
+                class="px-2.5 py-1 text-xs font-medium text-emerald-300 border border-emerald-500/50 bg-emerald-900/30 rounded hover:bg-emerald-900/60 transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Restore Access
               </button>
             </td>
           </tr>
@@ -114,7 +177,7 @@
     </div>
 
     <!-- No users -->
-    <div *ngIf="users.length === 0" class="mt-6 text-blue-400 text-center">
+    <div *ngIf="users.length === 0" class="mt-6 p-4 bg-gray-800 text-gray-300 text-sm rounded text-center">
       No users found.
     </div>
 
@@ -127,7 +190,7 @@
         <button
           [disabled]="currentPage === 1"
           (click)="changePage(currentPage - 1)"
-          class="px-3 py-2 dark:bg-gray-900 dark:border-gray-700 border text-sm font-medium hover:dark:bg-gray-800 rounded-l-md"
+          class="px-3 py-2 bg-gray-900 dark:bg-gray-900 border border-gray-700 dark:border-gray-700 text-sm font-medium text-gray-300 hover:bg-gray-800 dark:hover:bg-gray-800 rounded-l-md disabled:opacity-50 cursor-pointer"
         >
           Previous
         </button>
@@ -136,10 +199,10 @@
           *ngFor="let page of getPageNumbers()"
           (click)="changePage(page)"
           [ngClass]="{
-            'dark:bg-blue-500 dark:text-white': page === currentPage,
-            'dark:bg-gray-900 hover:dark:bg-gray-800': page !== currentPage
+            'bg-blue-600 dark:bg-blue-500 text-white dark:text-white': page === currentPage,
+            'bg-gray-900 dark:bg-gray-900 text-gray-300 hover:bg-gray-800 dark:hover:bg-gray-800': page !== currentPage
           }"
-          class="px-3 py-2 border dark:border-gray-700 text-sm font-medium"
+          class="px-3 py-2 border border-gray-700 dark:border-gray-700 text-sm font-medium cursor-pointer"
         >
           {{ page }}
         </button>
@@ -147,7 +210,7 @@
         <button
           [disabled]="currentPage === totalPages"
           (click)="changePage(currentPage + 1)"
-          class="px-3 py-2 dark:bg-gray-900 dark:border-gray-700 border text-sm font-medium hover:dark:bg-gray-800 rounded-r-md"
+          class="px-3 py-2 bg-gray-900 dark:bg-gray-900 border border-gray-700 dark:border-gray-700 text-sm font-medium text-gray-300 hover:bg-gray-800 dark:hover:bg-gray-800 rounded-r-md disabled:opacity-50 cursor-pointer"
         >
           Next
         </button>
@@ -155,7 +218,7 @@
     </div>
 
     <!-- Page Summary -->
-    <div class="text-center dark:text-gray-400 text-sm mt-3">
+    <div *ngIf="totalItems > 0" class="text-center text-gray-400 dark:text-gray-400 text-sm mt-3">
       Showing {{ (currentPage - 1) * itemsPerPage + 1 }} to
       {{ getMinValue(currentPage * itemsPerPage, totalItems) }} of
       {{ totalItems }} users

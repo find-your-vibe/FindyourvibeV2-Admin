@@ -14,6 +14,8 @@ export interface User {
   updatedAt?: string;
   __v?: number;
   phone?: string;
+  isDeleted?: boolean;
+  deletedAt?: string | null;
 }
 
 export interface PaginatedUsersResponse {
@@ -42,20 +44,25 @@ export class UserService {
 
   constructor(private http: HttpClient) { }
 
-  // Get all users with pagination (admin only)
+  // Get all users with pagination and optional status filter (admin only)
   getAllUsers(
-    page: number = 1, 
+    page: number = 1,
     limit: number = 10,
-    search: string = ''
+    search: string = '',
+    status: string = 'all'
   ): Observable<PaginatedUsersResponse> {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('limit', limit.toString());
-  
+
     if (search) {
       params = params.set('search', search);
     }
-  
+
+    if (status) {
+      params = params.set('status', status);
+    }
+
     return this.http.get<PaginatedUsersResponse>(`${this.apiUrl}/`, { params });
   }
 
@@ -72,10 +79,18 @@ export class UserService {
     return this.http.get<{ success: boolean, data: User }>(`${this.apiUrl}/me`);
   }
 
-  // Delete user (admin only)
+  // Deactivate / soft delete user (admin only)
   deleteUser(userId: string): Observable<{ success: boolean, message: string }> {
     return this.http.delete<{ success: boolean, message: string }>(
       `${this.apiUrl}/${userId}`
+    );
+  }
+
+  // Restore deactivated user access (admin only)
+  restoreUser(userId: string): Observable<{ success: boolean; message: string; data: User }> {
+    return this.http.patch<{ success: boolean; message: string; data: User }>(
+      `${this.apiUrl}/${userId}/restore`,
+      {}
     );
   }
 }

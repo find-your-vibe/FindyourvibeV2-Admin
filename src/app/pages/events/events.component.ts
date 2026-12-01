@@ -59,7 +59,7 @@ export class EventsComponent implements OnInit {
 
   toggleEventStatus(event: EventItem): void {
     const newStatus = event.status === 'active' ? 'inactive' : 'active';
-    if(!confirm(`Are you sure you want to change the status of this event to ${newStatus}?`)) {
+    if (!confirm(`Are you sure you want to change the status of this event to ${newStatus}?`)) {
       return;
     }
     this.eventService.editEvent(event._id!, { status: newStatus }).subscribe({
@@ -78,16 +78,16 @@ export class EventsComponent implements OnInit {
   }
 
   getPageNumbers(): number[] {
-    const pages = [];
+    const pages: number[] = [];
     const maxVisiblePages = 5;
-    
+
     if (this.totalPages <= maxVisiblePages) {
       for (let i = 1; i <= this.totalPages; i++) {
         pages.push(i);
       }
     } else {
       let startPage: number, endPage: number;
-      
+
       if (this.currentPage <= Math.ceil(maxVisiblePages / 2)) {
         startPage = 1;
         endPage = maxVisiblePages;
@@ -98,17 +98,36 @@ export class EventsComponent implements OnInit {
         startPage = this.currentPage - Math.floor(maxVisiblePages / 2);
         endPage = this.currentPage + Math.floor(maxVisiblePages / 2);
       }
-      
+
       for (let i = startPage; i <= endPage; i++) {
         pages.push(i);
       }
     }
-    
+
     return pages;
   }
 
   getMinValue(a: number, b: number): number {
     return Math.min(a, b);
+  }
+
+  hasSoldOutTickets(event: EventItem): boolean {
+    return Boolean(event.tickets && event.tickets.some((t) => t.isSoldOut === true));
+  }
+
+  areAllTicketsSoldOut(event: EventItem): boolean {
+    return Boolean(
+      event.tickets &&
+      event.tickets.length > 0 &&
+      event.tickets.every((t) => t.isSoldOut === true)
+    );
+  }
+
+  getTicketSummary(event: EventItem): string {
+    if (!event.tickets || event.tickets.length === 0) return '';
+    return event.tickets
+      .map((t) => `${t.ticketName || t.title || (t.price === 0 ? 'Free Pass' : 'Ticket')}${t.isSoldOut ? ' (Sold Out)' : ''}`)
+      .join(', ');
   }
 
   viewEventDetails(eventId: string): void {
