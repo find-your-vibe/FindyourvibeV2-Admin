@@ -1,5 +1,11 @@
-import { Component, OnInit } from '@angular/core';
-import { PaymentService, Transaction, TransactionResponse } from '../../core/services/payments/payment.service';
+import { Component, OnInit, ViewChild } from '@angular/core';
+import {
+  PaymentService,
+  Transaction,
+  ReminderRunSummary,
+  ReminderRunDetail,
+} from '../../core/services/payments/payment.service';
+import { ToasterComponent } from 'src/app/components/toaster/toaster.component';
 
 @Component({
   selector: 'app-admin-transactions',
@@ -7,6 +13,8 @@ import { PaymentService, Transaction, TransactionResponse } from '../../core/ser
   styleUrls: ['./transactions.component.css']
 })
 export class TransactionsComponent implements OnInit {
+  @ViewChild(ToasterComponent) toaster?: ToasterComponent;
+
   transactions: Transaction[] = [];
   filteredTransactions: Transaction[] = [];
   isLoading = true;
@@ -18,6 +26,11 @@ export class TransactionsComponent implements OnInit {
   statusFilter: string = 'all';
   transactionTypes = ['all', 'online', 'offline'];
   statusTypes = ['all', 'pending', 'success', 'failed'];
+
+  // Manual reminder trigger state
+  isRunningReminders = false;
+  reminderSummary: ReminderRunSummary | null = null;
+  reminderDetailFilter: 'all' | 'sent' | 'skipped' | 'failed' = 'all';
 
   constructor(private paymentService: PaymentService) {}
 
@@ -37,10 +50,10 @@ export class TransactionsComponent implements OnInit {
         this.transactions = response.data || [];
         this.filteredTransactions = [...this.transactions];
         this.totalItems = response.pagination?.total || 0;
-        
+
         // Calculate total pages based on total items and items per page
         this.totalPages = Math.ceil(this.totalItems / this.itemsPerPage);
-        
+
         this.isLoading = false;
       },
       error: (err) => {
@@ -48,6 +61,94 @@ export class TransactionsComponent implements OnInit {
         this.isLoading = false;
       }
     });
+  }
+
+  runPendingReminders(): void {
+    if (this.isRunningReminders) return;
+    if (
+      !confirm(
+        'Run pending payment reminders now? This will check eligible pending transactions (30 mins to 7 days old) and send WhatsApp/Email reminders.'
+      )
+    ) {
+      return;
+    }
+
+    this.isRunningReminders = true;
+    this.reminderDetailFilter = 'all';
+
+    this.paymentService.triggerPendingPaymentReminders().subscribe({
+      next: (response) => {
+        this.isRunningReminders = false;
+        const summary = response?.data || {
+          found: 0,
+          sent: 0,
+          skipped: 0,
+          failed: 0,
+          details: []
+        };
+        this.reminderSummary = summary;
+
+        if (summary.skippedRun) {
+          this.toaster?.showToast(
+            'warning',
+            'Reminder job is already running or waiting on DB. Please try again shortly.'
+          );
+          return;
+        }
+
+        if (summary.failed > 0 && summary.sent === 0) {
+          this.toaster?.showToast(
+            'warning',
+            `Reminder run completed: ${summary.found} found, ${summary.failed} failed, ${summary.skipped} skipped.`
+          );
+        } else {
+          this.toaster?.showToast(
+            'success',
+            `Reminders completed: ${summary.sent} sent, ${summary.skipped} skipped, ${summary.failed} failed (of ${summary.found} found).`
+          );
+        }
+
+        if (summary.sent > 0 || summary.skipped > 0) {
+          this.loadTransactions();
+        }
+      },
+      error: (err) => {
+        console.error('Error triggering pending payment reminders:', err);
+        this.isRunningReminders = false;
+        this.toaster?.showToast(
+          'error',
+          err?.error?.message || 'Failed to trigger pending payment reminders.'
+        );
+      }
+    });
+  }
+
+  dismissReminderSummary(): void {
+    this.reminderSummary = null;
+    this.reminderDetailFilter = 'all';
+  }
+
+  getFilteredReminderDetails(): ReminderRunDetail[] {
+    const details = this.reminderSummary?.details || [];
+    if (this.reminderDetailFilter === 'all') {
+      return details;
+    }
+    return details.filter((item) => item.status === this.reminderDetailFilter);
+  }
+
+  getSkipReasonLabel(reason?: string): string {
+    switch (reason) {
+      case 'event_missing_or_inactive':
+        return 'Event missing or inactive';
+      case 'event_ended':
+        return 'Event has already ended';
+      case 'already_booked':
+        return 'User already completed another booking';
+      case 'no_contact_info':
+        return 'No email or phone number available';
+      default:
+        return reason || 'Skipped';
+    }
   }
 
   searchTransactions(): void {
@@ -66,7 +167,7 @@ export class TransactionsComponent implements OnInit {
   }
 
   getStatusBadgeClass(status: string): string {
-    switch(status) {
+    switch (status) {
       case 'success':
         return 'badge bg-success';
       case 'failed':
@@ -86,16 +187,16 @@ export class TransactionsComponent implements OnInit {
   }
 
   getPageNumbers(): number[] {
-    const pages = [];
+    const pages: number[] = [];
     const maxVisiblePages = 5;
-    
+
     if (this.totalPages <= maxVisiblePages) {
       for (let i = 1; i <= this.totalPages; i++) {
         pages.push(i);
       }
     } else {
       let startPage: number, endPage: number;
-      
+
       if (this.currentPage <= Math.ceil(maxVisiblePages / 2)) {
         startPage = 1;
         endPage = maxVisiblePages;
@@ -106,12 +207,12 @@ export class TransactionsComponent implements OnInit {
         startPage = this.currentPage - Math.floor(maxVisiblePages / 2);
         endPage = this.currentPage + Math.floor(maxVisiblePages / 2);
       }
-      
+
       for (let i = startPage; i <= endPage; i++) {
         pages.push(i);
       }
     }
-    
+
     return pages;
   }
 

@@ -1,5 +1,194 @@
+<app-toaster></app-toaster>
 <div class="mx-auto mt-6 px-4 max-w-7xl text-gray-900 dark:text-gray-100 min-h-screen">
-  <h2 class="text-2xl font-semibold mb-6">Transactions Management</h2>
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+    <h2 class="text-2xl font-semibold text-white">Transactions Management</h2>
+
+    <button
+      type="button"
+      (click)="runPendingReminders()"
+      [disabled]="isRunningReminders"
+      class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+    >
+      <svg
+        *ngIf="isRunningReminders"
+        class="w-4 h-4 animate-spin"
+        fill="none"
+        viewBox="0 0 24 24"
+      >
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <svg
+        *ngIf="!isRunningReminders"
+        class="w-4 h-4"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+      </svg>
+      <span>{{ isRunningReminders ? 'Running Reminders...' : 'Run Payment Reminders' }}</span>
+    </button>
+  </div>
+
+  <!-- Reminder Job Result Inspection Panel -->
+  <div
+    *ngIf="reminderSummary"
+    class="mb-6 bg-gray-800 border border-gray-700 rounded-lg p-5 shadow-md"
+  >
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <div>
+        <h3 class="text-lg font-semibold text-white">Pending Payment Reminder Run Summary</h3>
+        <p class="text-xs text-gray-400">
+          Inspect eligible pending transactions checked during this manual run.
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="dismissReminderSummary()"
+        class="px-3 py-1 text-xs font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 rounded border border-gray-600 cursor-pointer"
+      >
+        Dismiss
+      </button>
+    </div>
+
+    <div
+      *ngIf="reminderSummary.skippedRun"
+      class="mb-4 p-3 rounded bg-amber-900/40 border border-amber-500/40 text-amber-200 text-sm"
+    >
+      Another reminder job is already running or the database connection is not ready yet. No reminders were dispatched in this call.
+    </div>
+
+    <!-- Summary Counts -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+      <div class="p-3 rounded-lg bg-gray-900 border border-gray-700">
+        <p class="text-xs text-gray-400">Found</p>
+        <p class="text-2xl font-bold text-white mt-1">{{ reminderSummary.found }}</p>
+      </div>
+      <div class="p-3 rounded-lg bg-green-900/20 border border-green-500/30">
+        <p class="text-xs text-green-300">Sent</p>
+        <p class="text-2xl font-bold text-green-400 mt-1">{{ reminderSummary.sent }}</p>
+      </div>
+      <div class="p-3 rounded-lg bg-amber-900/20 border border-amber-500/30">
+        <p class="text-xs text-amber-300">Skipped</p>
+        <p class="text-2xl font-bold text-amber-400 mt-1">{{ reminderSummary.skipped }}</p>
+      </div>
+      <div class="p-3 rounded-lg bg-red-900/20 border border-red-500/30">
+        <p class="text-xs text-red-300">Failed</p>
+        <p class="text-2xl font-bold text-red-400 mt-1">{{ reminderSummary.failed }}</p>
+      </div>
+    </div>
+
+    <!-- Details Filter & Table -->
+    <div *ngIf="reminderSummary.details && reminderSummary.details.length > 0">
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <span class="text-xs text-gray-400 mr-1">Filter Details:</span>
+        <button
+          type="button"
+          (click)="reminderDetailFilter = 'all'"
+          class="px-2.5 py-1 text-xs rounded-full border cursor-pointer"
+          [ngClass]="reminderDetailFilter === 'all' ? 'bg-blue-600 text-white border-blue-500' : 'bg-gray-900 text-gray-300 border-gray-600'"
+        >
+          All ({{ reminderSummary.details.length }})
+        </button>
+        <button
+          type="button"
+          (click)="reminderDetailFilter = 'sent'"
+          class="px-2.5 py-1 text-xs rounded-full border cursor-pointer"
+          [ngClass]="reminderDetailFilter === 'sent' ? 'bg-green-700 text-white border-green-500' : 'bg-gray-900 text-green-300 border-gray-600'"
+        >
+          Sent ({{ reminderSummary.sent }})
+        </button>
+        <button
+          type="button"
+          (click)="reminderDetailFilter = 'skipped'"
+          class="px-2.5 py-1 text-xs rounded-full border cursor-pointer"
+          [ngClass]="reminderDetailFilter === 'skipped' ? 'bg-amber-700 text-white border-amber-500' : 'bg-gray-900 text-amber-300 border-gray-600'"
+        >
+          Skipped ({{ reminderSummary.skipped }})
+        </button>
+        <button
+          type="button"
+          (click)="reminderDetailFilter = 'failed'"
+          class="px-2.5 py-1 text-xs rounded-full border cursor-pointer"
+          [ngClass]="reminderDetailFilter === 'failed' ? 'bg-red-700 text-white border-red-500' : 'bg-gray-900 text-red-300 border-gray-600'"
+        >
+          Failed ({{ reminderSummary.failed }})
+        </button>
+      </div>
+
+      <div class="overflow-x-auto max-h-72 overflow-y-auto border border-gray-700 rounded-lg">
+        <table class="min-w-full bg-gray-900 text-xs text-left text-gray-200">
+          <thead class="bg-gray-800 text-gray-300 sticky top-0">
+            <tr>
+              <th class="px-3 py-2 border-b border-gray-700">Transaction ID</th>
+              <th class="px-3 py-2 border-b border-gray-700">Outcome</th>
+              <th class="px-3 py-2 border-b border-gray-700">Delivery / Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              *ngFor="let detail of getFilteredReminderDetails()"
+              class="border-t border-gray-800 hover:bg-gray-800/60"
+            >
+              <td class="px-3 py-2 font-mono text-gray-300">{{ detail.id }}</td>
+              <td class="px-3 py-2">
+                <span
+                  class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  [ngClass]="{
+                    'bg-green-900/50 text-green-300 border border-green-500/40': detail.status === 'sent',
+                    'bg-amber-900/50 text-amber-300 border border-amber-500/40': detail.status === 'skipped',
+                    'bg-red-900/50 text-red-300 border border-red-500/40': detail.status === 'failed'
+                  }"
+                >
+                  {{ detail.status | titlecase }}
+                </span>
+              </td>
+              <td class="px-3 py-2">
+                <ng-container *ngIf="detail.status === 'sent'">
+                  <div class="flex flex-wrap gap-2">
+                    <span
+                      class="px-2 py-0.5 rounded text-[11px]"
+                      [ngClass]="detail.whatsapp ? 'bg-green-900/40 text-green-300' : 'bg-gray-700 text-gray-400'"
+                    >
+                      WhatsApp: {{ detail.whatsapp ? 'Sent' : 'Not sent' }}
+                    </span>
+                    <span
+                      class="px-2 py-0.5 rounded text-[11px]"
+                      [ngClass]="detail.email ? 'bg-green-900/40 text-green-300' : 'bg-gray-700 text-gray-400'"
+                    >
+                      Email: {{ detail.email ? 'Sent' : 'Not sent' }}
+                    </span>
+                  </div>
+                </ng-container>
+
+                <ng-container *ngIf="detail.status === 'skipped'">
+                  <span class="text-amber-200">{{ getSkipReasonLabel(detail.reason) }}</span>
+                  <span *ngIf="detail.reason" class="text-gray-500 ml-1">({{ detail.reason }})</span>
+                </ng-container>
+
+                <ng-container *ngIf="detail.status === 'failed'">
+                  <div *ngIf="detail.error" class="text-red-300">{{ detail.error }}</div>
+                  <div *ngIf="!detail.error" class="text-red-300 space-y-0.5">
+                    <div *ngIf="detail.whatsappError">WhatsApp: {{ detail.whatsappError }}</div>
+                    <div *ngIf="detail.emailError">Email: {{ detail.emailError }}</div>
+                  </div>
+                </ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div
+      *ngIf="!reminderSummary.skippedRun && (!reminderSummary.details || reminderSummary.details.length === 0)"
+      class="text-sm text-gray-400 bg-gray-900 border border-gray-700 rounded p-3"
+    >
+      No eligible pending transactions were found in the 30-minute to 7-day window.
+    </div>
+  </div>
 
   <!-- Search and Filter Controls -->
   <div class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -29,7 +218,7 @@
       <label for="statusFilter" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Filter by Status</label>
       <select 
         id="statusFilter"
-        class="w-full px-4 py-2 block w-full text-sm text-gray-100 border border-gray-600 rounded-lg bg-gray-800 placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
+        class="w-full px-4 py-2 block text-sm text-gray-100 border border-gray-600 rounded-lg bg-gray-800 placeholder-gray-400 focus:ring-blue-500 focus:border-blue-500"
         [(ngModel)]="statusFilter"
         (change)="onStatusFilterChange()">
         <option *ngFor="let status of statusTypes" [value]="status">

@@ -27,7 +27,7 @@ export interface Ticket {
 export interface Transaction {
   _id: string;
   createdAt: string;
-  eventId: EventItem;
+  eventId: EventItem | null;
   receipt: string;
   rzp_order_id: string;
   status: 'pending' | 'success' | 'failed';
@@ -48,6 +48,8 @@ export interface Transaction {
     email: string;
     phone: string;
   };
+  pendingReminderCount?: number;
+  lastPendingReminderSentAt?: string | null;
   __v?: number;
 }
 
@@ -62,22 +64,47 @@ export interface TransactionResponse {
   };
 }
 
+export interface ReminderRunDetail {
+  id: string;
+  status: 'sent' | 'skipped' | 'failed';
+  reason?: string;
+  whatsapp?: boolean;
+  email?: boolean;
+  whatsappError?: string;
+  emailError?: string;
+  error?: string;
+}
+
+export interface ReminderRunSummary {
+  found: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  skippedRun?: boolean;
+  details?: ReminderRunDetail[];
+}
+
+export interface ReminderRunResponse {
+  success: boolean;
+  data: ReminderRunSummary;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class PaymentService {
   private baseUrl = environment.apiUrl.onlinePayment;
-  
-  constructor(private http: HttpClient) { }
-  
+
+  constructor(private http: HttpClient) {}
+
   // Create a new order
-  createOrder(orderData: any): Observable<{order_id: string, amount: number}> {
-    return this.http.post<{ order_id: string, amount: number }>(`${this.baseUrl}/create`, orderData);
+  createOrder(orderData: any): Observable<{ order_id: string; amount: number }> {
+    return this.http.post<{ order_id: string; amount: number }>(`${this.baseUrl}/create`, orderData);
   }
-  
+
   // Verify the payment
-  verifyPayment(paymentData: any): Observable<{ success: boolean, message: string }> {
-    return this.http.post<{ success: boolean, message: string }>(`${this.baseUrl}/verify`, paymentData);
+  verifyPayment(paymentData: any): Observable<{ success: boolean; message: string }> {
+    return this.http.post<{ success: boolean; message: string }>(`${this.baseUrl}/verify`, paymentData);
   }
 
   // Get all transactions (for admin) with pagination and search
@@ -90,15 +117,20 @@ export class PaymentService {
     let params = new HttpParams()
       .set('page', page.toString())
       .set('limit', limit.toString());
-    
+
     if (search) {
       params = params.set('search', search);
     }
-    
+
     if (status && status !== 'all') {
       params = params.set('status', status);
     }
-    
+
     return this.http.get<TransactionResponse>(`${this.baseUrl}/`, { params });
+  }
+
+  // Manually trigger pending payment reminders (admin only)
+  triggerPendingPaymentReminders(): Observable<ReminderRunResponse> {
+    return this.http.post<ReminderRunResponse>(`${this.baseUrl}/reminders/run`, {});
   }
 }
