@@ -64,8 +64,19 @@ export interface TransactionResponse {
   };
 }
 
+export interface ReminderDiagnostics {
+  totalPendingLast7Days: number;
+  waitingInitialDelay30m: number;
+  in24hReminderCooldown: number;
+  maxRemindersReached: number;
+  excludedOrderType: number;
+}
+
 export interface ReminderRunDetail {
   id: string;
+  eventId?: string | null;
+  eventTitle?: string;
+  eventStatus?: string;
   status: 'sent' | 'skipped' | 'failed';
   reason?: string;
   whatsapp?: boolean;
@@ -82,6 +93,7 @@ export interface ReminderRunSummary {
   failed: number;
   skippedRun?: boolean;
   details?: ReminderRunDetail[];
+  diagnostics?: ReminderDiagnostics | null;
 }
 
 export interface ReminderRunResponse {
@@ -130,7 +142,10 @@ export class PaymentService {
   }
 
   // Manually trigger pending payment reminders (admin only)
-  triggerPendingPaymentReminders(): Observable<ReminderRunResponse> {
-    return this.http.post<ReminderRunResponse>(`${this.baseUrl}/reminders/run`, {});
+  triggerPendingPaymentReminders(force: boolean = false): Observable<ReminderRunResponse> {
+    return this.http.post<ReminderRunResponse>(
+      `${this.baseUrl}/reminders/run`,
+      force ? { force: true } : {}
+    );
   }
 }

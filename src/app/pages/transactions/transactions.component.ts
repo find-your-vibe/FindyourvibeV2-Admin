@@ -29,6 +29,8 @@ export class TransactionsComponent implements OnInit {
 
   // Manual reminder trigger state
   isRunningReminders = false;
+  forceReminderRun = false;
+  lastRunForced = false;
   reminderSummary: ReminderRunSummary | null = null;
   reminderDetailFilter: 'all' | 'sent' | 'skipped' | 'failed' = 'all';
 
@@ -63,28 +65,32 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
-  runPendingReminders(): void {
+  runPendingReminders(forceOverride?: boolean): void {
     if (this.isRunningReminders) return;
-    if (
-      !confirm(
-        'Run pending payment reminders now? This will check eligible pending transactions (30 mins to 7 days old) and send WhatsApp/Email reminders.'
-      )
-    ) {
+
+    const useForce = forceOverride !== undefined ? forceOverride : this.forceReminderRun;
+    const confirmMessage = useForce
+      ? 'FORCE RUN: This will bypass the 30-minute wait, 24-hour cooldown, and 2-reminder cap for all pending transactions in the last 7 days (for testing). Continue?'
+      : 'Run pending payment reminders now? This will check eligible pending transactions (30 mins to 7 days old) and send WhatsApp/Email reminders.';
+
+    if (!confirm(confirmMessage)) {
       return;
     }
 
     this.isRunningReminders = true;
     this.reminderDetailFilter = 'all';
 
-    this.paymentService.triggerPendingPaymentReminders().subscribe({
+    this.paymentService.triggerPendingPaymentReminders(useForce).subscribe({
       next: (response) => {
         this.isRunningReminders = false;
+        this.lastRunForced = useForce;
         const summary = response?.data || {
           found: 0,
           sent: 0,
           skipped: 0,
           failed: 0,
-          details: []
+          details: [],
+          diagnostics: null
         };
         this.reminderSummary = summary;
 
@@ -125,6 +131,7 @@ export class TransactionsComponent implements OnInit {
 
   dismissReminderSummary(): void {
     this.reminderSummary = null;
+    this.lastRunForced = false;
     this.reminderDetailFilter = 'all';
   }
 
@@ -138,14 +145,18 @@ export class TransactionsComponent implements OnInit {
 
   getSkipReasonLabel(reason?: string): string {
     switch (reason) {
+      case 'event_missing':
+        return 'Event missing / deleted';
+      case 'event_inactive':
+        return 'Event inactive';
+      case 'event_ended':
+        return 'Event already ended';
+      case 'already_booked':
+        return 'User already completed booking';
+      case 'no_contact_info':
+        return 'No phone or email available';
       case 'event_missing_or_inactive':
         return 'Event missing or inactive';
-      case 'event_ended':
-        return 'Event has already ended';
-      case 'already_booked':
-        return 'User already completed another booking';
-      case 'no_contact_info':
-        return 'No email or phone number available';
       default:
         return reason || 'Skipped';
     }

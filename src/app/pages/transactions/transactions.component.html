@@ -1,35 +1,76 @@
 <app-toaster></app-toaster>
 <div class="mx-auto mt-6 px-4 max-w-7xl text-gray-900 dark:text-gray-100 min-h-screen">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
     <h2 class="text-2xl font-semibold text-white">Transactions Management</h2>
 
-    <button
-      type="button"
-      (click)="runPendingReminders()"
-      [disabled]="isRunningReminders"
-      class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
-    >
-      <svg
-        *ngIf="isRunningReminders"
-        class="w-4 h-4 animate-spin"
-        fill="none"
-        viewBox="0 0 24 24"
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+      <label
+        class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-800 border text-xs cursor-pointer select-none"
+        [ngClass]="forceReminderRun ? 'border-red-500/60 text-red-200 bg-red-950/30' : 'border-gray-700 text-gray-300'"
       >
-        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-      </svg>
-      <svg
-        *ngIf="!isRunningReminders"
-        class="w-4 h-4"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-      </svg>
-      <span>{{ isRunningReminders ? 'Running Reminders...' : 'Run Payment Reminders' }}</span>
-    </button>
+        <input
+          type="checkbox"
+          [(ngModel)]="forceReminderRun"
+          [disabled]="isRunningReminders"
+          class="rounded border-gray-600 bg-gray-700 text-red-500 focus:ring-red-500 cursor-pointer"
+        />
+        <span>Force send (ignore 30m/24h cooldown &amp; 2-reminder cap)</span>
+        <span
+          *ngIf="forceReminderRun"
+          class="px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-red-900/60 text-red-300 border border-red-500/40"
+        >
+          Testing
+        </span>
+      </label>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          (click)="runPendingReminders()"
+          [disabled]="isRunningReminders"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+          [ngClass]="forceReminderRun ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'"
+        >
+          <svg
+            *ngIf="isRunningReminders"
+            class="w-4 h-4 animate-spin"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <svg
+            *ngIf="!isRunningReminders"
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span>
+            {{
+              isRunningReminders
+                ? 'Running Reminders...'
+                : (forceReminderRun ? 'Force Run Reminders' : 'Run Payment Reminders')
+            }}
+          </span>
+        </button>
+
+        <button
+          *ngIf="!forceReminderRun"
+          type="button"
+          (click)="runPendingReminders(true)"
+          [disabled]="isRunningReminders"
+          title="Bypass 30m/24h cooldown and 2-reminder cap for testing"
+          class="inline-flex items-center justify-center px-3 py-2 bg-gray-800 hover:bg-red-900/50 text-red-300 border border-red-500/40 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium rounded-lg transition cursor-pointer"
+        >
+          Force Run
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Reminder Job Result Inspection Panel -->
@@ -38,11 +79,21 @@
     class="mb-6 bg-gray-800 border border-gray-700 rounded-lg p-5 shadow-md"
   >
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-      <div>
-        <h3 class="text-lg font-semibold text-white">Pending Payment Reminder Run Summary</h3>
-        <p class="text-xs text-gray-400">
-          Inspect eligible pending transactions checked during this manual run.
-        </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-lg font-semibold text-white">Pending Payment Reminder Run Summary</h3>
+            <span
+              *ngIf="lastRunForced"
+              class="px-2 py-0.5 text-[11px] font-semibold uppercase rounded-full bg-red-900/50 text-red-300 border border-red-500/40"
+            >
+              Forced Run (Cooldowns Bypassed)
+            </span>
+          </div>
+          <p class="text-xs text-gray-400">
+            Inspect eligible pending transactions and last-7-day diagnostics from this manual run.
+          </p>
+        </div>
       </div>
       <button
         type="button"
@@ -77,6 +128,38 @@
       <div class="p-3 rounded-lg bg-red-900/20 border border-red-500/30">
         <p class="text-xs text-red-300">Failed</p>
         <p class="text-2xl font-bold text-red-400 mt-1">{{ reminderSummary.failed }}</p>
+      </div>
+    </div>
+
+    <!-- Last 7 Days Diagnostics -->
+    <div
+      *ngIf="reminderSummary.diagnostics as diag"
+      class="mb-4 p-3.5 rounded-lg bg-gray-900/80 border border-gray-700"
+    >
+      <div class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-2.5">
+        Pending Queue Diagnostics (Last 7 Days)
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        <div class="p-2.5 rounded bg-gray-800 border border-gray-700">
+          <div class="text-[11px] text-gray-400">Total pending (last 7 days)</div>
+          <div class="text-lg font-semibold text-white mt-0.5">{{ diag.totalPendingLast7Days }}</div>
+        </div>
+        <div class="p-2.5 rounded bg-gray-800 border border-gray-700">
+          <div class="text-[11px] text-gray-400">Under 30m initial wait</div>
+          <div class="text-lg font-semibold text-blue-300 mt-0.5">{{ diag.waitingInitialDelay30m }}</div>
+        </div>
+        <div class="p-2.5 rounded bg-gray-800 border border-gray-700">
+          <div class="text-[11px] text-gray-400">In 24h cooldown</div>
+          <div class="text-lg font-semibold text-amber-300 mt-0.5">{{ diag.in24hReminderCooldown }}</div>
+        </div>
+        <div class="p-2.5 rounded bg-gray-800 border border-gray-700">
+          <div class="text-[11px] text-gray-400">Max reminders reached (2+)</div>
+          <div class="text-lg font-semibold text-purple-300 mt-0.5">{{ diag.maxRemindersReached }}</div>
+        </div>
+        <div class="p-2.5 rounded bg-gray-800 border border-gray-700">
+          <div class="text-[11px] text-gray-400">Excluded (FREE- / OFFLINE- / submitted CUSTOM-)</div>
+          <div class="text-lg font-semibold text-gray-300 mt-0.5">{{ diag.excludedOrderType }}</div>
+        </div>
       </div>
     </div>
 
@@ -124,7 +207,7 @@
             <tr>
               <th class="px-3 py-2 border-b border-gray-700">Transaction ID</th>
               <th class="px-3 py-2 border-b border-gray-700">Outcome</th>
-              <th class="px-3 py-2 border-b border-gray-700">Delivery / Reason</th>
+              <th class="px-3 py-2 border-b border-gray-700">Delivery / Reason Details</th>
             </tr>
           </thead>
           <tbody>
@@ -164,15 +247,29 @@
                 </ng-container>
 
                 <ng-container *ngIf="detail.status === 'skipped'">
-                  <span class="text-amber-200">{{ getSkipReasonLabel(detail.reason) }}</span>
-                  <span *ngIf="detail.reason" class="text-gray-500 ml-1">({{ detail.reason }})</span>
+                  <div class="space-y-0.5">
+                    <div>
+                      <span class="text-amber-200 font-medium">{{ getSkipReasonLabel(detail.reason) }}</span>
+                      <span *ngIf="detail.reason" class="text-gray-500 ml-1">({{ detail.reason }})</span>
+                    </div>
+                    <div *ngIf="detail.eventTitle || detail.eventStatus || detail.eventId" class="text-[11px] text-gray-400 flex flex-wrap items-center gap-2">
+                      <span *ngIf="detail.eventTitle">Event: <span class="text-gray-200">{{ detail.eventTitle }}</span></span>
+                      <span
+                        *ngIf="detail.eventStatus"
+                        class="px-1.5 py-0.5 rounded bg-gray-800 border border-gray-600 text-gray-300"
+                      >
+                        status: {{ detail.eventStatus }}
+                      </span>
+                      <span *ngIf="detail.eventId" class="font-mono text-gray-400">eventId: {{ detail.eventId }}</span>
+                    </div>
+                  </div>
                 </ng-container>
 
                 <ng-container *ngIf="detail.status === 'failed'">
                   <div *ngIf="detail.error" class="text-red-300">{{ detail.error }}</div>
-                  <div *ngIf="!detail.error" class="text-red-300 space-y-0.5">
-                    <div *ngIf="detail.whatsappError">WhatsApp: {{ detail.whatsappError }}</div>
-                    <div *ngIf="detail.emailError">Email: {{ detail.emailError }}</div>
+                  <div class="text-red-300 space-y-0.5">
+                    <div *ngIf="detail.whatsappError">WhatsApp Error: {{ detail.whatsappError }}</div>
+                    <div *ngIf="detail.emailError">Email Error: {{ detail.emailError }}</div>
                   </div>
                 </ng-container>
               </td>
@@ -186,7 +283,7 @@
       *ngIf="!reminderSummary.skippedRun && (!reminderSummary.details || reminderSummary.details.length === 0)"
       class="text-sm text-gray-400 bg-gray-900 border border-gray-700 rounded p-3"
     >
-      No eligible pending transactions were found in the 30-minute to 7-day window.
+      No eligible pending transactions matched the active run criteria.
     </div>
   </div>
 
