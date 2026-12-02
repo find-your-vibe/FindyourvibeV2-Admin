@@ -1,60 +1,93 @@
 <app-toaster></app-toaster>
 <div class="mx-auto mt-6 px-4 max-w-7xl text-gray-900 dark:text-gray-100 min-h-screen">
-  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
     <h2 class="text-2xl font-semibold text-white">Transactions Management</h2>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        (click)="sendToSelectedCandidates()"
-        [disabled]="selectedTransactionIds.length === 0 || isRunningReminders"
-        class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+    <button
+      type="button"
+      (click)="toggleSchedulerTesting()"
+      class="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-lg shadow border transition cursor-pointer"
+      [ngClass]="
+        showSchedulerTesting
+          ? 'bg-gray-700 hover:bg-gray-600 text-white border-gray-500'
+          : 'bg-amber-600 hover:bg-amber-700 text-white border-amber-500'
+      "
+    >
+      <svg
+        class="w-4 h-4"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
       >
-        <span>Send to Selected (Test)</span>
-        <span class="px-1.5 py-0.5 text-xs rounded-full bg-blue-900/70 text-blue-100">
-          {{ selectedTransactionIds.length }}
-        </span>
-      </button>
-
-      <button
-        type="button"
-        (click)="runSchedulerNow()"
-        [disabled]="isRunningReminders"
-        class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
-      >
-        <svg
-          *ngIf="isRunningReminders"
-          class="w-4 h-4 animate-spin"
-          fill="none"
-          viewBox="0 0 24 24"
-        >
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-        </svg>
-        <svg
-          *ngIf="!isRunningReminders"
-          class="w-4 h-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-        </svg>
-        <span>{{ isRunningReminders ? 'Running...' : 'Run Scheduler Now' }}</span>
-      </button>
-
-      <button
-        type="button"
-        (click)="forceRunAll()"
-        [disabled]="isRunningReminders"
-        title="Bypass 30m/24h cooldown and 2-reminder cap for all pending transactions in last 7 days"
-        class="inline-flex items-center justify-center px-3 py-2 bg-gray-800 hover:bg-red-900/50 text-red-300 border border-red-500/40 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium rounded-lg transition cursor-pointer"
-      >
-        Force Run All
-      </button>
-    </div>
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+      </svg>
+      <span>{{ showSchedulerTesting ? 'Hide Scheduler Testing' : 'Scheduler Testing' }}</span>
+    </button>
   </div>
+
+  <!-- Scheduler Testing Workspace (Hidden until button clicked) -->
+  <ng-container *ngIf="showSchedulerTesting">
+    <!-- Scheduler Action Buttons -->
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 bg-gray-800/80 border border-gray-700 rounded-lg p-4">
+      <div>
+        <h3 class="text-base font-semibold text-white">Payment Reminder Scheduler Testing</h3>
+        <p class="text-xs text-gray-400">
+          Run the pending payment reminder scheduler or test specific pending transactions.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          (click)="sendToSelectedCandidates()"
+          [disabled]="selectedTransactionIds.length === 0 || isRunningReminders"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+        >
+          <span>Send to Selected (Test)</span>
+          <span class="px-1.5 py-0.5 text-xs rounded-full bg-blue-900/70 text-blue-100">
+            {{ selectedTransactionIds.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="runSchedulerNow()"
+          [disabled]="isRunningReminders"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-medium rounded-lg shadow transition cursor-pointer"
+        >
+          <svg
+            *ngIf="isRunningReminders"
+            class="w-4 h-4 animate-spin"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <svg
+            *ngIf="!isRunningReminders"
+            class="w-4 h-4"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span>{{ isRunningReminders ? 'Running...' : 'Run Scheduler Now' }}</span>
+        </button>
+
+        <button
+          type="button"
+          (click)="forceRunAll()"
+          [disabled]="isRunningReminders"
+          title="Bypass 30m/24h cooldown and 2-reminder cap for all pending transactions in last 7 days"
+          class="inline-flex items-center justify-center px-3 py-2 bg-gray-900 hover:bg-red-900/50 text-red-300 border border-red-500/40 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-medium rounded-lg transition cursor-pointer"
+        >
+          Force Run All
+        </button>
+      </div>
+    </div>
 
   <!-- Test / Select Specific Users (Pending Reminder Candidates) Panel -->
   <div class="mb-6 bg-gray-800 border border-gray-700 rounded-lg p-5 shadow-md">
@@ -486,6 +519,7 @@
       No eligible pending transactions matched the active run criteria.
     </div>
   </div>
+  </ng-container>
 
   <!-- Search and Filter Controls -->
   <div class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">

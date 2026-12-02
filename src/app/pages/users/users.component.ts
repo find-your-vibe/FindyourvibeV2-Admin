@@ -21,6 +21,13 @@ export class UsersComponent implements OnInit {
   totalPages = 1;
   searchQuery = '';
   selectedStatus: 'all' | 'active' | 'deleted' = 'all';
+  selectedBankDetails: 'all' | 'true' | 'false' = 'all';
+
+  // User / Bank Details modal state
+  showDetailsModal = false;
+  selectedUser: User | null = null;
+  isLoadingUserDetails = false;
+  copiedField: 'accountNumber' | 'ifscCode' | 'upiId' | null = null;
 
   constructor(private userService: UserService) {}
 
@@ -35,7 +42,8 @@ export class UsersComponent implements OnInit {
         this.currentPage,
         this.itemsPerPage,
         this.searchQuery,
-        this.selectedStatus
+        this.selectedStatus,
+        this.selectedBankDetails
       )
       .subscribe({
         next: (response) => {
@@ -60,6 +68,11 @@ export class UsersComponent implements OnInit {
     this.loadUsers();
   }
 
+  onBankDetailsFilterChange(): void {
+    this.currentPage = 1;
+    this.loadUsers();
+  }
+
   onItemsPerPageChange(): void {
     this.currentPage = 1;
     this.loadUsers();
@@ -68,6 +81,94 @@ export class UsersComponent implements OnInit {
   clearSearch(): void {
     this.searchQuery = '';
     this.searchUsers();
+  }
+
+  hasBankDetails(user?: User | null): boolean {
+    return Boolean(
+      user?.bankDetails?.accountNumber && user?.bankDetails?.ifscCode
+    );
+  }
+
+  openUserDetailsModal(user: User): void {
+    this.selectedUser = user;
+    this.showDetailsModal = true;
+    this.copiedField = null;
+
+    if (!user._id) return;
+
+    this.isLoadingUserDetails = true;
+    this.userService.getUserById(user._id).subscribe({
+      next: (response) => {
+        if (response?.data) {
+          this.selectedUser = response.data;
+          // Also keep table row synced
+          const idx = this.users.findIndex((u) => u._id === response.data._id);
+          if (idx !== -1) {
+            this.users[idx] = { ...this.users[idx], ...response.data };
+          }
+        }
+        this.isLoadingUserDetails = false;
+      },
+      error: (err) => {
+        console.error('Error loading user details:', err);
+        this.toaster?.showToast(
+          'error',
+          err?.error?.message || 'Failed to fetch latest user details.'
+        );
+        this.isLoadingUserDetails = false;
+      },
+    });
+  }
+
+  closeDetailsModal(): void {
+    this.showDetailsModal = false;
+    this.selectedUser = null;
+    this.isLoadingUserDetails = false;
+    this.copiedField = null;
+  }
+
+  copyToClipboard(
+    value: string | undefined,
+    field: 'accountNumber' | 'ifscCode' | 'upiId',
+    label: string
+  ): void {
+    if (!value) return;
+
+    const markCopied = () => {
+      this.copiedField = field;
+      this.toaster?.showToast('success', `${label} copied to clipboard`);
+      setTimeout(() => {
+        if (this.copiedField === field) {
+          this.copiedField = null;
+        }
+      }, 2000);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(value)
+        .then(markCopied)
+        .catch(() => this.fallbackCopy(value, markCopied));
+    } else {
+      this.fallbackCopy(value, markCopied);
+    }
+  }
+
+  private fallbackCopy(value: string, onSuccess: () => void): void {
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = value;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      onSuccess();
+    } catch (err) {
+      console.error('Clipboard copy failed:', err);
+      this.toaster?.showToast('error', 'Unable to copy to clipboard.');
+    }
   }
 
   changePage(page: number): void {
@@ -85,8 +186,6 @@ export class UsersComponent implements OnInit {
   updateUserRole(user: User, newRole: string): void {
     if (!user._id) return;
 
-    
-    // add alert
     if (!confirm(`Are you sure you want to change the role to ${newRole}?`)) {
       return;
     }
@@ -189,7 +288,7 @@ export class UsersComponent implements OnInit {
   }
 
   getPageNumbers(): number[] {
-    const pages = [];
+    const pages: number[] = [];
     const maxVisiblePages = 5;
     let startPage = Math.max(
       1,

@@ -29,7 +29,8 @@ export class TransactionsComponent implements OnInit {
   transactionTypes = ['all', 'online', 'offline'];
   statusTypes = ['all', 'pending', 'success', 'failed'];
 
-  // Candidate selector ("Test / Select Specific Users") state
+  // Candidate selector ("Test / Select Specific Users") & Scheduler Testing state
+  showSchedulerTesting = false;
   showCandidateSelector = true;
   reminderCandidates: ReminderCandidate[] = [];
   isLoadingCandidates = false;
@@ -46,7 +47,13 @@ export class TransactionsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadTransactions();
-    this.loadReminderCandidates();
+  }
+
+  toggleSchedulerTesting(): void {
+    this.showSchedulerTesting = !this.showSchedulerTesting;
+    if (this.showSchedulerTesting && this.reminderCandidates.length === 0) {
+      this.loadReminderCandidates();
+    }
   }
 
   loadTransactions(): void {
